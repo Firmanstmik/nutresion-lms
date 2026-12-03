@@ -754,6 +754,260 @@
         .nrn-dropdown-wrap { position: relative; }
 
         /* ══════════════════════════════════════════════
+           STUDENT MOBILE — app-style header, drawer, notif sheet
+        ══════════════════════════════════════════════ */
+        .nrn-mobile-hello, .nrn-drawer-btn { display: none; }
+        .nrn-drawer { display: none; }
+
+        @media (max-width: 639px) {
+            .nr-student .nrn-bar {
+                background: rgba(255,255,255,0.9);
+                border-bottom: 1px solid rgba(15,126,110,0.08);
+                box-shadow: 0 6px 24px rgba(11,30,63,0.06);
+            }
+            .nr-student .nrn-bar::after { display: none; }
+            .nr-student .nrn-bar-inner {
+                height: 68px;
+                padding: 0 0.9rem 0 0.85rem;
+                padding-top: env(safe-area-inset-top);
+                box-sizing: content-box;
+            }
+            .nr-student .nrn-logo-link { gap: 0.7rem; min-width: 0; flex-shrink: 1; }
+            .nr-student .nrn-logo-img {
+                width: 44px; height: 44px; padding: 4px; border-radius: 14px;
+                box-shadow: 0 4px 14px rgba(15,126,110,0.14), 0 0 0 1px rgba(15,126,110,0.08);
+            }
+            .nr-student .nrn-logo-wordmark { display: none; }
+            .nr-student .nrn-mobile-hello {
+                display: flex; flex-direction: column; min-width: 0; line-height: 1.15;
+            }
+            .nrn-mobile-hello-eyebrow {
+                font-size: 0.62rem; font-weight: 600; color: #64748B; letter-spacing: 0.01em;
+            }
+            .nrn-mobile-hello-name {
+                font-family: var(--font-display); font-size: 1.08rem; font-weight: 800;
+                color: var(--nav-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                max-width: 42vw;
+            }
+            .nr-student .nrn-actions { gap: 0.55rem; }
+
+            /* Round, soft icon buttons */
+            .nr-student .nrn-icon-btn {
+                width: 42px; height: 42px; border-radius: 14px;
+                background: #F1F5F4; border: 1px solid rgba(15,126,110,0.08);
+                color: var(--nav-navy);
+                -webkit-tap-highlight-color: transparent;
+                transition: transform .15s ease, background .2s ease;
+            }
+            .nr-student .nrn-icon-btn svg { width: 19px; height: 19px; }
+            .nr-student .nrn-icon-btn:active { transform: scale(0.92); }
+            .nr-student .nrn-icon-btn[aria-expanded="true"] { background: rgba(15,126,110,0.12); color: var(--nav-teal); }
+            .nr-student .nrn-icon-btn .nrn-badge-num { top: -5px; right: -5px; }
+
+            .nr-student .nrn-drawer-btn {
+                display: inline-flex; align-items: center; gap: 0.4rem;
+                height: 42px; padding: 0 0.7rem 0 0.3rem;
+                border-radius: 14px; border: 0; cursor: pointer;
+                background: linear-gradient(135deg, var(--nav-teal), #14A88F);
+                color: #fff;
+                box-shadow: 0 6px 16px rgba(15,126,110,0.28);
+                -webkit-tap-highlight-color: transparent;
+                transition: transform .15s ease, box-shadow .2s ease;
+            }
+            .nr-student .nrn-drawer-btn:active { transform: scale(0.94); }
+            .nr-student .nrn-drawer-btn:focus, .nrn-drawer-close:focus, .nr-student .nrn-icon-btn:focus { outline: none; }
+            .nr-student .nrn-drawer-btn:focus-visible, .nr-student .nrn-icon-btn:focus-visible { outline: 2px solid rgba(15,126,110,0.45); outline-offset: 2px; }
+            .nrn-drawer-close:focus-visible { outline: 2px solid rgba(255,255,255,0.55); outline-offset: 2px; }
+            .nr-student .nrn-drawer-btn svg { width: 20px; height: 20px; }
+            .nrn-drawer-btn-avatar {
+                width: 32px; height: 32px; border-radius: 11px;
+                background: rgba(255,255,255,0.2);
+                display: inline-flex; align-items: center; justify-content: center;
+                font-family: var(--font-display); font-weight: 800; font-size: 0.95rem;
+            }
+
+            /* Notification dropdown becomes a rounded sheet under the header */
+            .nr-student #nrNotifMenu {
+                position: fixed;
+                top: calc(76px + env(safe-area-inset-top));
+                left: 12px; right: 12px; width: auto; max-width: none;
+                border-radius: 22px;
+                border: 1px solid rgba(15,126,110,0.1);
+                box-shadow: 0 24px 60px rgba(11,30,63,0.22), 0 4px 16px rgba(11,30,63,0.08);
+                max-height: calc(100dvh - 76px - 110px - env(safe-area-inset-top));
+                display: flex; flex-direction: column;
+                animation: nrn-sheet-in .28s cubic-bezier(.22,1,.36,1) both;
+            }
+            .nr-student #nrNotifMenu.hidden { display: none !important; }
+            .nr-student #nrNotifMenu .nrn-dd-head {
+                background: linear-gradient(135deg, #0B1E3F, #12395A) !important;
+                padding: 1.1rem 1.25rem !important;
+            }
+            .nr-student #nrNotifMenu .nrn-dd-body { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+            .nr-student #nrNotifMenu .nrn-lesson-card { border-radius: 16px; }
+            .nr-student #nrNotifMenu .nrn-dd-footer { flex-shrink: 0; }
+
+            /* ── Drawer ─────────────────────────────── */
+            .nr-student .nrn-drawer {
+                display: block; position: fixed; inset: 0; z-index: 2000;
+                pointer-events: none; visibility: hidden;
+                transition: visibility 0s linear .4s;
+            }
+            .nr-student .nrn-drawer.is-open {
+                pointer-events: auto; visibility: visible; transition: visibility 0s;
+            }
+            .nrn-drawer-scrim {
+                position: absolute; inset: 0;
+                background: rgba(8,20,40,0.5);
+                -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+                opacity: 0; transition: opacity .35s ease;
+            }
+            .nrn-drawer.is-open .nrn-drawer-scrim { opacity: 1; }
+            .nrn-drawer-panel {
+                position: absolute; top: 0; right: 0; bottom: 0;
+                width: min(86vw, 350px);
+                background: #F7FAF9;
+                border-radius: 28px 0 0 28px;
+                box-shadow: -24px 0 60px rgba(8,20,40,0.28);
+                display: flex; flex-direction: column;
+                overflow: hidden;
+                transform: translateX(104%);
+                transition: transform .42s cubic-bezier(.22,1,.36,1);
+                will-change: transform;
+            }
+            .nrn-drawer.is-open .nrn-drawer-panel { transform: translateX(0); }
+
+            .nrn-drawer-head {
+                position: relative;
+                padding: calc(1.1rem + env(safe-area-inset-top)) 1.25rem 1.3rem;
+                background:
+                    radial-gradient(120% 90% at 100% 0%, rgba(201,168,76,0.28), transparent 55%),
+                    linear-gradient(150deg, #0F7E6E 0%, #0B5F55 55%, #0B1E3F 130%);
+                color: #fff;
+                border-bottom-left-radius: 26px;
+            }
+            .nrn-drawer-head-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.1rem; }
+            .nrn-drawer-logo {
+                width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            }
+            .nrn-drawer-close {
+                width: 38px; height: 38px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18);
+                background: rgba(255,255,255,0.12); color: #fff; display: inline-flex; align-items: center; justify-content: center;
+                cursor: pointer; -webkit-tap-highlight-color: transparent;
+            }
+            .nrn-drawer-close svg { width: 18px; height: 18px; }
+            .nrn-drawer-close:active { transform: scale(0.92); }
+            .nrn-drawer-user { display: flex; align-items: center; gap: 0.85rem; }
+            .nrn-drawer-avatar {
+                width: 54px; height: 54px; flex-shrink: 0; border-radius: 18px;
+                background: linear-gradient(135deg, #E2C471, #C9A84C); color: #0B1E3F;
+                display: flex; align-items: center; justify-content: center;
+                font-family: var(--font-display); font-size: 1.5rem; font-weight: 900;
+                box-shadow: 0 8px 20px rgba(0,0,0,0.2), inset 0 0 0 2px rgba(255,255,255,0.35);
+            }
+            .nrn-drawer-user-text { min-width: 0; }
+            .nrn-drawer-name {
+                font-family: var(--font-display); font-size: 1.15rem; font-weight: 800; line-height: 1.2;
+                display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+            }
+            .nrn-drawer-meta { font-size: 0.72rem; color: rgba(255,255,255,0.72); margin-top: 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .nrn-drawer-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.95rem; }
+            .nrn-drawer-chip {
+                display: inline-flex; align-items: center; gap: 0.3rem;
+                padding: 0.3rem 0.6rem; border-radius: 999px;
+                background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.18);
+                font-size: 0.64rem; font-weight: 700; letter-spacing: 0.02em;
+            }
+            .nrn-drawer-chip-soft { background: rgba(201,168,76,0.22); border-color: rgba(226,196,113,0.4); color: #FBE7A6; }
+
+            .nrn-drawer-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 1rem 0.9rem 0.5rem; overscroll-behavior: contain; }
+            .nrn-drawer-continue {
+                display: flex; align-items: center; gap: 0.75rem;
+                padding: 0.8rem 0.85rem; margin-bottom: 1rem;
+                border-radius: 18px; text-decoration: none;
+                background: #fff; border: 1px solid rgba(15,126,110,0.14);
+                box-shadow: 0 6px 18px rgba(15,126,110,0.1);
+                color: var(--nav-navy);
+            }
+            .nrn-drawer-continue-icon {
+                width: 40px; height: 40px; flex-shrink: 0; border-radius: 13px;
+                background: linear-gradient(135deg, var(--nav-teal), #14A88F); color: #fff;
+                display: flex; align-items: center; justify-content: center;
+            }
+            .nrn-drawer-continue-text { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+            .nrn-drawer-continue-eyebrow { font-size: 0.6rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nav-teal); }
+            .nrn-drawer-continue-title { font-size: 0.8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+            .nrn-drawer-section {
+                font-size: 0.6rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase;
+                color: #94A3B8; padding: 0 0.4rem 0.5rem;
+            }
+            .nrn-drawer-nav { display: flex; flex-direction: column; gap: 0.3rem; }
+            .nrn-drawer-link {
+                display: flex; align-items: center; gap: 0.8rem;
+                padding: 0.6rem 0.65rem; border-radius: 16px;
+                text-decoration: none; color: var(--nav-navy);
+                -webkit-tap-highlight-color: transparent;
+                transition: background .2s ease, transform .15s ease;
+                opacity: 0; transform: translateX(14px);
+            }
+            .nrn-drawer.is-open .nrn-drawer-link { opacity: 1; transform: none; transition: opacity .35s ease, transform .4s cubic-bezier(.22,1,.36,1), background .2s ease; }
+            .nrn-drawer.is-open .nrn-drawer-link:nth-child(1) { transition-delay: .06s; }
+            .nrn-drawer.is-open .nrn-drawer-link:nth-child(2) { transition-delay: .09s; }
+            .nrn-drawer.is-open .nrn-drawer-link:nth-child(3) { transition-delay: .12s; }
+            .nrn-drawer.is-open .nrn-drawer-link:nth-child(4) { transition-delay: .15s; }
+            .nrn-drawer.is-open .nrn-drawer-link:nth-child(5) { transition-delay: .18s; }
+            .nrn-drawer.is-open .nrn-drawer-link:nth-child(6) { transition-delay: .21s; }
+            .nrn-drawer-link:active { background: rgba(15,126,110,0.08); }
+            .nrn-drawer-link-icon {
+                width: 42px; height: 42px; flex-shrink: 0; border-radius: 14px;
+                background: #fff; border: 1px solid rgba(11,30,63,0.06);
+                box-shadow: 0 2px 8px rgba(11,30,63,0.05);
+                display: flex; align-items: center; justify-content: center; color: #475569;
+            }
+            .nrn-drawer-link-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+            .nrn-drawer-link-label { font-size: 0.88rem; font-weight: 700; }
+            .nrn-drawer-link-hint { font-size: 0.68rem; color: #94A3B8; margin-top: 1px; }
+            .nrn-drawer-link-chev { color: #CBD5E1; flex-shrink: 0; }
+            .nrn-drawer-link.is-active { background: rgba(15,126,110,0.1); }
+            .nrn-drawer-link.is-active .nrn-drawer-link-icon {
+                background: linear-gradient(135deg, var(--nav-teal), #14A88F); color: #fff; border-color: transparent;
+                box-shadow: 0 6px 14px rgba(15,126,110,0.3);
+            }
+            .nrn-drawer-link.is-active .nrn-drawer-link-label { color: var(--nav-teal); }
+            .nrn-drawer-link.is-active .nrn-drawer-link-chev { color: var(--nav-teal); }
+            .nrn-drawer-badge {
+                min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
+                background: linear-gradient(135deg, #FF4B2B, #FF416C); color: #fff;
+                font-size: 0.68rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+            }
+
+            .nrn-drawer-foot {
+                padding: 0.75rem 0.9rem calc(0.9rem + env(safe-area-inset-bottom));
+                border-top: 1px solid rgba(11,30,63,0.06);
+                background: #fff;
+            }
+            .nrn-drawer-logout {
+                width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+                padding: 0.8rem; border-radius: 16px; border: 1px solid rgba(192,17,30,0.15);
+                background: rgba(192,17,30,0.05); color: var(--nav-red);
+                font-size: 0.82rem; font-weight: 800; cursor: pointer;
+            }
+            .nrn-drawer-logout:active { transform: scale(0.98); }
+            .nrn-drawer-copy { text-align: center; font-size: 0.6rem; color: #94A3B8; margin-top: 0.6rem; letter-spacing: 0.04em; }
+
+            body.nrn-scroll-lock { overflow: hidden; }
+        }
+        @keyframes nrn-sheet-in {
+            from { opacity: 0; transform: translateY(-10px) scale(.98); }
+            to   { opacity: 1; transform: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .nrn-drawer-panel, .nrn-drawer-scrim, .nrn-drawer-link { transition: none !important; }
+        }
+
+        /* ══════════════════════════════════════════════
            FLASH MESSAGES
         ══════════════════════════════════════════════ */
         .nrn-flash {
@@ -998,6 +1252,12 @@
                 <span class="nrn-logo-word1">Nutrition Education</span>
                 <span class="nrn-logo-word2">Mission</span>
             </div>
+            @if(Auth::user()->role !== 'admin')
+            <div class="nrn-mobile-hello">
+                <span class="nrn-mobile-hello-eyebrow">Halo, selamat belajar</span>
+                <span class="nrn-mobile-hello-name">{{ \Illuminate\Support\Str::of(Auth::user()->name)->explode(' ')->first() }}</span>
+            </div>
+            @endif
         </a>
 
         <div class="nrn-bar-rule hidden md:block"></div>
@@ -1086,7 +1346,7 @@
                                     <i class="fas fa-user-check"></i>
                                 </div>
                                 <div class="nrn-notif-body">
-                                    <div class="nrn-notif-time">{{ $notif->created_at->diffForHumans() }}</div>
+                                    <div class="nrn-notif-time">{{ $notif->created_at->locale('id')->diffForHumans() }}</div>
                                     <div class="nrn-notif-title">
                                         <strong>{{ $notif->user->name }}</strong> menyelesaikan post-test
                                     </div>
@@ -1158,7 +1418,7 @@
                                 @else <i data-lucide="bell" style="width: 18px; height: 18px;"></i> @endif
                             </div>
                             <div class="nrn-notif-content-wrap">
-                                <div class="nrn-notif-eyebrow">{{ $notif->created_at->diffForHumans() }}</div>
+                                <div class="nrn-notif-eyebrow">{{ $notif->created_at->locale('id')->diffForHumans() }}</div>
                                 <div class="nrn-notif-main-title-sm">{{ $notif->title }}</div>
                                 <div class="nrn-notif-desc-text-sm">{{ Str::limit($notif->message, 45) }}</div>
                             </div>
@@ -1183,6 +1443,20 @@
                     @endif
                 </div>
             </div>
+            @endif
+
+            {{-- STUDENT mobile drawer toggle (<640px; desktop keeps the user dropdown) --}}
+            @if(Auth::user()->role !== 'admin')
+            <button id="nrDrawerBtn" type="button"
+                    class="nrn-drawer-btn"
+                    aria-expanded="false"
+                    aria-controls="nrDrawer"
+                    aria-label="Buka menu">
+                <span class="nrn-drawer-btn-avatar">{{ mb_strtoupper(mb_substr(Auth::user()->name, 0, 1)) }}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M4 7h16M4 12h11M4 17h16"/>
+                </svg>
+            </button>
             @endif
 
             {{-- User menu --}}
@@ -1243,6 +1517,91 @@
         </div>{{-- /nrn-actions --}}
     </div>
 </nav>
+
+{{-- ════════════════════════════════════════════════════
+     STUDENT MOBILE DRAWER (sidebar)
+════════════════════════════════════════════════════ --}}
+@if(Auth::user()->role !== 'admin')
+@php
+    $drawerUser = Auth::user();
+    $drawerLinks = [
+        ['route' => 'dashboard',           'match' => 'dashboard',       'icon' => 'home',           'label' => 'Beranda',      'hint' => 'Ringkasan belajarmu'],
+        ['route' => 'courses.index',       'match' => 'courses.*',       'icon' => 'book-open',      'label' => 'Pembelajaran', 'hint' => 'Materi & modul'],
+        ['route' => 'results.index',       'match' => 'results.*',       'icon' => 'line-chart',     'label' => 'Nilai',        'hint' => 'Hasil pre & post test'],
+        ['route' => 'nutrition.index',     'match' => 'nutrition.*',     'icon' => 'heart-pulse',    'label' => 'Status Gizi',  'hint' => 'Cek IMT/U kamu'],
+        ['route' => 'notifications.index', 'match' => 'notifications.*', 'icon' => 'bell',           'label' => 'Notifikasi',   'hint' => 'Kabar terbaru'],
+        ['route' => 'profile',             'match' => 'profile',         'icon' => 'user-round',     'label' => 'Profil',       'hint' => 'Data akunmu'],
+    ];
+@endphp
+<div id="nrDrawer" class="nrn-drawer" aria-hidden="true" inert>
+    <div class="nrn-drawer-scrim" data-drawer-close></div>
+    <aside class="nrn-drawer-panel" role="dialog" aria-modal="true" aria-label="Menu siswa">
+        <div class="nrn-drawer-head">
+            <div class="nrn-drawer-head-top">
+                <img src="{{ route('brand.logo') }}" alt="" class="nrn-drawer-logo">
+                <button type="button" class="nrn-drawer-close" data-drawer-close aria-label="Tutup menu">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </div>
+            <div class="nrn-drawer-user">
+                <div class="nrn-drawer-avatar">{{ mb_strtoupper(mb_substr($drawerUser->name, 0, 1)) }}</div>
+                <div class="nrn-drawer-user-text">
+                    <div class="nrn-drawer-name">{{ $drawerUser->name }}</div>
+                    <div class="nrn-drawer-meta">
+                        @if($drawerUser->school){{ $drawerUser->school->name }}@else Siswa @endif
+                    </div>
+                </div>
+            </div>
+            <div class="nrn-drawer-chips">
+                <span class="nrn-drawer-chip"><i data-lucide="id-card" style="width:13px;height:13px"></i> NISN {{ $drawerUser->username }}</span>
+                <span class="nrn-drawer-chip nrn-drawer-chip-soft"><i data-lucide="sparkles" style="width:13px;height:13px"></i> Siswa</span>
+            </div>
+        </div>
+
+        <div class="nrn-drawer-body">
+            @if($nextLesson && $nextCourse)
+            <a href="{{ route('lessons.show', $nextLesson->id) }}" class="nrn-drawer-continue">
+                <span class="nrn-drawer-continue-icon"><i data-lucide="play" style="width:18px;height:18px"></i></span>
+                <span class="nrn-drawer-continue-text">
+                    <span class="nrn-drawer-continue-eyebrow">Lanjutkan belajar</span>
+                    <span class="nrn-drawer-continue-title">Bab {{ $nextLesson->order_number }}: {{ $nextLesson->title }}</span>
+                </span>
+                <i data-lucide="chevron-right" style="width:18px;height:18px;flex-shrink:0;opacity:.7"></i>
+            </a>
+            @endif
+
+            <div class="nrn-drawer-section">Menu</div>
+            <nav class="nrn-drawer-nav">
+                @foreach($drawerLinks as $link)
+                    @php $active = request()->routeIs($link['match']); @endphp
+                    <a href="{{ route($link['route']) }}" class="nrn-drawer-link {{ $active ? 'is-active' : '' }}" @if($active) aria-current="page" @endif>
+                        <span class="nrn-drawer-link-icon"><i data-lucide="{{ $link['icon'] }}" style="width:19px;height:19px"></i></span>
+                        <span class="nrn-drawer-link-text">
+                            <span class="nrn-drawer-link-label">{{ $link['label'] }}</span>
+                            <span class="nrn-drawer-link-hint">{{ $link['hint'] }}</span>
+                        </span>
+                        @if($link['route'] === 'notifications.index' && $unreadCount > 0)
+                            <span class="nrn-drawer-badge">{{ $unreadCount }}</span>
+                        @else
+                            <i data-lucide="chevron-right" class="nrn-drawer-link-chev" style="width:16px;height:16px"></i>
+                        @endif
+                    </a>
+                @endforeach
+            </nav>
+        </div>
+
+        <div class="nrn-drawer-foot">
+            <form action="{{ route('logout') }}" method="POST">
+                @csrf
+                <button type="submit" class="nrn-drawer-logout">
+                    <i data-lucide="log-out" style="width:17px;height:17px"></i> Keluar
+                </button>
+            </form>
+            <div class="nrn-drawer-copy">Nutresion · Poltekkes Mataram</div>
+        </div>
+    </aside>
+</div>
+@endif
 @endauth
 
 {{-- ════════════════════════════════════════════════════
@@ -1394,7 +1753,72 @@ if (typeof NProgress !== 'undefined') {
     document.addEventListener('turbo:render', () => NProgress.done());
 }
 
+// Student mobile drawer. Looks elements up on every call because Turbo swaps <body>.
+window.nrnDrawer = {
+    open() {
+        const drawer = document.getElementById('nrDrawer');
+        const btn = document.getElementById('nrDrawerBtn');
+        if (!drawer) return;
+        document.getElementById('nrNotifMenu')?.classList.add('hidden');
+        document.getElementById('nrNotifBtn')?.setAttribute('aria-expanded', 'false');
+        drawer.removeAttribute('inert');
+        drawer.setAttribute('aria-hidden', 'false');
+        drawer.classList.add('is-open');
+        document.body.classList.add('nrn-scroll-lock');
+        btn?.setAttribute('aria-expanded', 'true');
+        window.setTimeout(() => drawer.querySelector('.nrn-drawer-close')?.focus({ preventScroll: true }), 60);
+    },
+    close(restoreFocus = true) {
+        const drawer = document.getElementById('nrDrawer');
+        const btn = document.getElementById('nrDrawerBtn');
+        if (!drawer) return;
+        const wasOpen = drawer.classList.contains('is-open');
+        drawer.classList.remove('is-open');
+        drawer.setAttribute('aria-hidden', 'true');
+        drawer.setAttribute('inert', '');
+        document.body.classList.remove('nrn-scroll-lock');
+        btn?.setAttribute('aria-expanded', 'false');
+        if (wasOpen && restoreFocus) btn?.focus({ preventScroll: true });
+    },
+};
+// Never let Turbo snapshot (or carry over) an open drawer.
+document.addEventListener('turbo:before-cache', () => window.nrnDrawer.close(false));
+document.addEventListener('turbo:before-render', () => document.body.classList.remove('nrn-scroll-lock'));
+
 const nrnSetupUI = () => {
+    const drawer    = document.getElementById('nrDrawer');
+    const drawerBtn = document.getElementById('nrDrawerBtn');
+    if (drawer && drawerBtn) {
+        drawerBtn.onclick = (e) => { e.stopPropagation(); window.nrnDrawer.open(); };
+        drawer.querySelectorAll('[data-drawer-close]').forEach((el) => {
+            el.onclick = () => window.nrnDrawer.close();
+        });
+        // Picking a menu item: close first so the panel slides away while Turbo loads the page.
+        drawer.querySelectorAll('.nrn-drawer-link, .nrn-drawer-continue').forEach((el) => {
+            el.addEventListener('click', () => window.nrnDrawer.close(false));
+        });
+        // Swipe right on the panel to dismiss.
+        const panel = drawer.querySelector('.nrn-drawer-panel');
+        let startX = null, startY = 0, dx = 0;
+        panel.ontouchstart = (e) => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; dx = 0; };
+        panel.ontouchmove = (e) => {
+            if (startX === null) return;
+            dx = e.touches[0].clientX - startX;
+            const dy = Math.abs(e.touches[0].clientY - startY);
+            if (dx > 0 && dx > dy) {
+                panel.style.transition = 'none';
+                panel.style.transform = `translateX(${dx}px)`;
+            }
+        };
+        panel.ontouchend = () => {
+            if (startX === null) return;
+            panel.style.transition = '';
+            panel.style.transform = '';
+            if (dx > 70) window.nrnDrawer.close();
+            startX = null;
+        };
+    }
+
     const loader = document.getElementById('nrLoader');
     if (loader) {
         loader.classList.add('opacity-0');
@@ -1471,6 +1895,7 @@ const nrnSetupUI = () => {
         });
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
+            window.nrnDrawer.close();
             const uBtn = document.getElementById('nrUserMenuBtn');
             const uMenu = document.getElementById('nrUserMenu');
             const nBtn = document.getElementById('nrNotifBtn');
