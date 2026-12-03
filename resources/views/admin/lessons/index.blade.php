@@ -600,12 +600,56 @@
 <div id="lessonEditorConfig" data-upload-url="{{ route('admin.lessons.upload-image') }}" style="display:none;"></div>
 <script type="application/json" id="lessonContentsMap">@json($lessons->mapWithKeys(fn ($lesson) => [(string) $lesson->id => $lesson->content ?? ''])->all())</script>
 
-<script src="https://cdn.jsdelivr.net/npm/tinymce@6/tinymce.min.js"></script>
 <script>
+// This page is usually reached through a Turbo visit, where DOMContentLoaded never fires and
+// body <script src> tags load asynchronously. TinyMCE is therefore loaded once per document and
+// the editors are (re)built for the current DOM on every visit; see bootLessonEditors().
+var LESSON_EDITOR_IDS = ['addContent', 'editContent'];
+var TINYMCE_BASE = 'https://cdn.jsdelivr.net/npm/tinymce@6';
+
+function loadTinyMce() {
+    if (window.tinymce) return Promise.resolve(window.tinymce);
+    if (!window.__lessonTinyMcePromise) {
+        window.__lessonTinyMcePromise = new Promise(function (resolve, reject) {
+            const s = document.createElement('script');
+            s.src = TINYMCE_BASE + '/tinymce.min.js';
+            s.onload = function () { resolve(window.tinymce); };
+            s.onerror = function () { window.__lessonTinyMcePromise = null; reject(new Error('TinyMCE gagal dimuat')); };
+            document.head.appendChild(s);
+        });
+    }
+    return window.__lessonTinyMcePromise;
+}
+
+function removeLessonEditors() {
+    if (!window.tinymce) return;
+    LESSON_EDITOR_IDS.forEach(function (id) {
+        const ed = window.tinymce.get(id);
+        if (!ed) return;
+        try { ed.remove(); } catch (e) { /* element already gone */ }
+    });
+}
+
+// Resolves once both editors on the current page are fully initialised.
+function lessonEditorsReady() {
+    return window.__lessonEditorsReady || Promise.resolve([]);
+}
+
+// Puts html into an editor. The textarea is filled first so an editor that is still
+// initialising picks it up; once ready, the editor itself is set too.
+function setLessonEditorContent(id, content) {
+    const html = normalizeEditorHtml(content);
+    const ta = document.getElementById(id);
+    if (ta) ta.value = html;
+    lessonEditorsReady().then(function () {
+        const ed = window.tinymce?.get(id);
+        if (ed && ed.initialized && document.getElementById(id) === ta) ed.setContent(html);
+    });
+}
+
 function openAddModal() {
     document.getElementById('addModal').classList.remove('hidden');
-    const editor = window.tinymce?.get('addContent');
-    if (editor) editor.setContent('');
+    setLessonEditorContent('addContent', '');
 }
 function closeAddModal() { document.getElementById('addModal').classList.add('hidden'); }
 
@@ -639,8 +683,10 @@ function initLessonEditors() {
     const uploadUrl = document.getElementById('lessonEditorConfig')?.dataset?.uploadUrl || '';
     const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-    if (!window.tinymce) return;
-    if (window.tinymce.get('addContent') || window.tinymce.get('editContent')) return;
+    if (!window.tinymce) return Promise.resolve([]);
+
+    // Editors left over from an earlier Turbo visit point at textareas that no longer exist.
+    removeLessonEditors();
 
     async function compressImageBlob(blob) {
         try {
@@ -673,15 +719,18 @@ function initLessonEditors() {
         }
     }
 
-    window.tinymce.init({
+    const ready = window.tinymce.init({
         selector: '#addContent,#editContent',
+        base_url: TINYMCE_BASE,
+        suffix: '.min',
         height: 420,
         menubar: false,
         branding: false,
+        promotion: false,
         resize: true,
         toolbar_mode: 'sliding',
-        toolbar_sticky: true,
-        toolbar_sticky_offset: 110,
+        // The modal body scrolls, not the window, so a window-docked toolbar only ends up hidden.
+        toolbar_sticky: false,
         plugins: 'lists advlist link image table autoresize',
         toolbar: 'undo redo | blocks | bold italic underline | alignleft aligncenter alignright alignjustify | bullist numlist | outdent indent | sublist | link image table | removeformat',
         lists_indent_on_tab: true,
@@ -791,19 +840,19 @@ function initLessonEditors() {
     const editForm = document.getElementById('editForm');
     if (addForm) addForm.addEventListener('submit', function () { window.tinymce?.triggerSave(); });
     if (editForm) editForm.addEventListener('submit', function () { window.tinymce?.triggerSave(); });
+
+    return ready;
 }
 
-function setEditEditorContent(content) {
-    const html = normalizeEditorHtml(content);
-    const editor = window.tinymce?.get('editContent');
-    if (editor) {
-        if (editor.mode?.set) editor.mode.set('design');
-        editor.setContent(html || '');
-        return true;
-    }
-    const ta = document.getElementById('editContent');
-    if (ta) ta.value = html || '';
-    return false;
+function bootLessonEditors() {
+    window.__lessonEditorsReady = loadTinyMce()
+        .then(function () { return initLessonEditors(); })
+        .catch(function (e) {
+            // Without TinyMCE the plain textareas still work, so admins can keep editing.
+            console.error(e);
+            return [];
+        });
+    return window.__lessonEditorsReady;
 }
 
 function editLesson(btn) {
@@ -818,24 +867,25 @@ function editLesson(btn) {
     document.getElementById('editVideoUrl').value = (btn.dataset.video === 'Tidak ada video' || !btn.dataset.video || btn.dataset.video === 'null') ? '' : btn.dataset.video;
 
     modal.classList.remove('hidden');
-
-    initLessonEditors();
-
-    if (!setEditEditorContent(content)) {
-        let tries = 0;
-        const timer = setInterval(function () {
-            tries += 1;
-            if (setEditEditorContent(content) || tries > 50) clearInterval(timer);
-        }, 50);
-    }
+    setLessonEditorContent('editContent', content);
 }
 
 function closeEditModal() { document.getElementById('editModal').classList.add('hidden'); }
 
-document.addEventListener('DOMContentLoaded', function () {
-    initLessonEditors();
+// Runs on every visit (full load or Turbo): the elements above already exist here.
+bootLessonEditors();
 
+if (!window.__lessonEditorTurboBound) {
+    window.__lessonEditorTurboBound = true;
+    // Keep TinyMCE's live DOM out of Turbo's page cache and off the next page.
+    document.addEventListener('turbo:before-cache', removeLessonEditors);
+    document.addEventListener('turbo:before-render', removeLessonEditors);
+}
+
+(function () {
+    if (document.getElementById('lessonEditorStyle')) return;
     const style = document.createElement('style');
+    style.id = 'lessonEditorStyle';
     style.textContent = '.cp-tox-menu-close{position:absolute;top:8px;right:10px;width:28px;height:28px;border-radius:8px;border:1px solid rgba(229,231,235,1);background:#fff;color:#111827;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer} .cp-tox-menu-close:hover{background:#F9FAFB} .tox-tinymce{border-radius:12px!important;border:1px solid #e5e7eb!important} .tox-editor-header{padding:4px!important}';
     document.head.appendChild(style);
 
@@ -853,8 +903,8 @@ document.addEventListener('DOMContentLoaded', function () {
             menu.prepend(btn);
         });
     });
-    obs.observe(document.body, { childList: true, subtree: true });
-});
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+})();
 
 window.onclick = function(e) {
     if (e.target.classList.contains('cp-modal-backdrop')) {
