@@ -370,6 +370,12 @@
 }
 .cp-input:focus { border-color: var(--c-teal); background: white; }
 
+.cp-form-grid { display: grid; grid-template-columns: 1fr 80px 110px; gap: 1rem; }
+@media (max-width: 479px) {
+    .cp-form-grid { grid-template-columns: 1fr 1fr; }
+    .cp-form-grid > .cp-field:first-child { grid-column: 1 / -1; }
+}
+
 .cp-modal-foot { padding: 1rem 1.5rem; border-top: 1px solid var(--c-border); background: var(--c-surface); }
 .cp-modal-foot { position: sticky; bottom: 0; z-index: 2; }
 .cp-submit-btn {
@@ -522,7 +528,7 @@
         <div class="cp-modal-body">
             <form action="{{ route('admin.lessons.store', $course->id) }}" method="POST" id="addForm">
                 @csrf
-                <div style="display:grid; grid-template-columns:1fr 80px 110px; gap:1rem;">
+                <div class="cp-form-grid">
                     <div class="cp-field">
                         <label class="cp-label">Judul Bab</label>
                         <input type="text" name="title" required class="cp-input" placeholder="Judul materi">
@@ -567,7 +573,7 @@
         <div class="cp-modal-body">
             <form id="editForm" method="POST">
                 @csrf @method('PUT')
-                <div style="display:grid; grid-template-columns:1fr 80px 110px; gap:1rem;">
+                <div class="cp-form-grid">
                     <div class="cp-field">
                         <label class="cp-label">Judul Bab</label>
                         <input type="text" name="title" id="editTitle" required class="cp-input">
