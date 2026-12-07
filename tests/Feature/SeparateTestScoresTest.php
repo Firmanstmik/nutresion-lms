@@ -109,4 +109,27 @@ class SeparateTestScoresTest extends TestCase
         $this->assertSame(60, $legacy->fresh()->knowledgeScore());
         $this->assertNull($legacy->fresh()->attitudeScore());
     }
+
+    public function test_trend_chart_data_has_both_series_and_renders_on_results_page(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $student = User::factory()->create(['name' => 'Maoza Ramadhani']);
+        $course = Course::create(['title' => 'Gizi Seimbang']);
+        Result::create(['user_id' => $student->id, 'course_id' => $course->id, 'score' => 40, 'mc_score' => 40, 'likert_score' => 66, 'type' => 'pre']);
+        $this->travel(1)->minutes();
+        Result::create(['user_id' => $student->id, 'course_id' => $course->id, 'score' => 90, 'mc_score' => 90, 'likert_score' => 80, 'type' => 'post']);
+
+        $json = $this->actingAs($admin)->getJson('/admin/results/trend-data?school_id=all')->assertOk()->json();
+        $this->assertSame(['pre', 'post'], array_column($json['points'], 'type'), 'oldest first');
+        $this->assertSame([40, 90], array_column($json['points'], 'knowledge'));
+        $this->assertSame([66, 80], array_column($json['points'], 'attitude'));
+        $this->assertSame('Maoza · Pre', $json['points'][0]['label']);
+        $this->assertSame(['total' => 2, 'avg' => 65, 'max' => 90, 'pass_rate' => 50, 'avg_attitude' => 73], $json['stats']);
+
+        $this->actingAs($admin)->get('/admin/results')->assertOk()
+            ->assertSee('vendor/apexcharts-4.7.0.min.js', false)
+            ->assertSee('"knowledge":90', false)
+            ->assertDontSee('cdn.jsdelivr.net/npm/apexcharts', false)
+            ->assertDontSee('cdn.tailwindcss.com', false);
+    }
 }

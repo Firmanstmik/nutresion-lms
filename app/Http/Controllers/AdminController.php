@@ -615,7 +615,9 @@ class AdminController extends Controller
         $results = Result::with(['user.school', 'course'])->latest()->get();
         $schools = School::query()->orderBy('name')->get();
 
-        return view('admin.results.index', compact('results', 'schools'));
+        $trend = $this->resultsTrendPayload(null);
+
+        return view('admin.results.index', compact('results', 'schools', 'trend'));
     }
 
     public function resultShow(int $id)
@@ -634,53 +636,59 @@ class AdminController extends Controller
 
     public function resultsTrendData()
     {
-        $schoolId = request()->query('school_id');
+        return response()->json($this->resultsTrendPayload(request()->query('school_id')));
+    }
 
-        $baseQuery = Result::query()->with('user');
+    /**
+     * Data for the "Tren Performa Nilai" chart: the latest results in time order, with the
+     * knowledge and attitude scores as separate series, plus the stat strip numbers.
+     *
+     * @return array<string, mixed>
+     */
+    private function resultsTrendPayload(?string $schoolId, int $limit = 20): array
+    {
+        $baseQuery = Result::query();
         if ($schoolId !== null && $schoolId !== '' && $schoolId !== 'all') {
-            if ($schoolId === 'null') {
-                $baseQuery->whereHas('user', function ($q) {
-                    $q->whereNull('school_id');
-                });
-            } else {
-                $baseQuery->whereHas('user', function ($q) use ($schoolId) {
-                    $q->where('school_id', $schoolId);
-                });
-            }
+            $baseQuery->whereHas('user', function ($q) use ($schoolId) {
+                $schoolId === 'null' ? $q->whereNull('school_id') : $q->where('school_id', $schoolId);
+            });
         }
 
-        $latest = $baseQuery->clone()->latest()->take(10)->get()->reverse()->values();
+        $latest = $baseQuery->clone()
+            ->with(['user:id,name', 'course:id,title'])
+            ->latest()->latest('id')
+            ->take($limit)
+            ->get()
+            ->reverse()
+            ->values();
 
-        $labels = $latest->map(function ($r) {
-            $name = $r->user?->name ?? 'Siswa';
+        $points = $latest->map(function (Result $r) {
+            $name = trim((string) ($r->user?->name ?? '')) ?: 'Siswa';
 
-            return explode(' ', trim($name))[0] ?: 'Siswa';
-        });
-
-        $scores = $latest->pluck('score')->map(function ($s) {
-            return (int) $s;
-        });
-        $types = $latest->pluck('type')->map(function ($t) {
-            return $t === 'pre' ? 'pre' : 'post';
+            return [
+                'label' => explode(' ', $name)[0].' · '.($r->type === 'pre' ? 'Pre' : 'Post'),
+                'name' => $name,
+                'course' => (string) ($r->course?->title ?? ''),
+                'type' => $r->type === 'pre' ? 'pre' : 'post',
+                'knowledge' => $r->knowledgeScore(),
+                'attitude' => $r->attitudeScore(),
+                'date' => $r->created_at?->format('d/m/Y H:i'),
+            ];
         });
 
         $total = (int) $baseQuery->clone()->count();
-        $avg = (int) round((float) ($baseQuery->clone()->avg('score') ?? 0));
-        $max = (int) ($baseQuery->clone()->max('score') ?? 0);
         $pass = (int) $baseQuery->clone()->where('score', '>=', 70)->count();
-        $passRate = $total > 0 ? (int) round(($pass / $total) * 100) : 0;
 
-        return response()->json([
-            'labels' => $labels,
-            'scores' => $scores,
-            'types' => $types,
+        return [
+            'points' => $points->all(),
             'stats' => [
                 'total' => $total,
-                'avg' => $avg,
-                'max' => $max,
-                'pass_rate' => $passRate,
+                'avg' => (int) round((float) ($baseQuery->clone()->avg('score') ?? 0)),
+                'max' => (int) ($baseQuery->clone()->max('score') ?? 0),
+                'pass_rate' => $total > 0 ? (int) round(($pass / $total) * 100) : 0,
+                'avg_attitude' => ($a = $baseQuery->clone()->avg('likert_score')) === null ? null : (int) round((float) $a),
             ],
-        ]);
+        ];
     }
 
     public function resultsExport(Request $request, string $type)

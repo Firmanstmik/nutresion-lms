@@ -3,15 +3,21 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
-        "dev": "vite"
+        "build": "node scripts/build-static.mjs && vite build",
+        "dev": "vite",
+        "build:static": "node scripts/build-static.mjs"
     },
     "devDependencies": {
+        "@hotwired/turbo": "^8.0.0",
         "@tailwindcss/vite": "^4.0.0",
+        "apexcharts": "^4.7.0",
         "axios": "^1.11.0",
         "concurrently": "^9.0.1",
         "laravel-vite-plugin": "^2.0.0",
+        "lucide": "^1.88.0",
+        "nprogress": "^0.2.0",
         "tailwindcss": "^4.0.0",
+        "tailwindcss-v3": "npm:tailwindcss@^3.4.17",
         "vite": "^7.0.7"
     }
 }

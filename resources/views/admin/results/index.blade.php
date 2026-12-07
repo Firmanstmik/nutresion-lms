@@ -144,7 +144,14 @@
 }
 .sp-chart-title i { color: var(--s-teal); }
 
-.sp-chart-card #resultsChart { min-height: 300px; }
+.sp-chart-card #resultsChart { min-height: 340px; }
+.sp-chart-body { position: relative; }
+.sp-chart-empty {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 0.5rem; color: var(--s-muted); font-size: 0.75rem; font-weight: 700; background: rgba(255,255,255,0.85);
+}
+.sp-chart-empty i { font-size: 1.6rem; opacity: 0.45; }
+.sp-chart-note { margin: 0.5rem 0 0; font-size: 0.68rem; color: var(--s-muted); font-weight: 600; }
 @media (max-width: 639px) {
     .sp-chart-card #resultsChart { min-height: 240px; }
     .sp-export-select { min-width: 100%; }
@@ -608,7 +615,14 @@ tr:last-child .sp-td { border-bottom: none; }
                 </div>
             </div>
         </div>
-        <div id="resultsChart" style="min-height: 300px;"></div>
+        <div class="sp-chart-body">
+            <div id="resultsChart" style="min-height: 340px;"></div>
+            <div id="sp-chart-empty" class="sp-chart-empty" style="display:none;">
+                <i class="fas fa-chart-line"></i>
+                <span>Belum ada hasil test untuk ditampilkan.</span>
+            </div>
+        </div>
+        <p class="sp-chart-note">{{ count($trend['points']) }} hasil terbaru · garis hijau = nilai pengetahuan (dasar kelulusan), garis oranye putus-putus = nilai sikap.</p>
     </div>
 
     {{-- ═══ TABLE DATA ══════════════════════════════ --}}
@@ -702,285 +716,253 @@ tr:last-child .sp-td { border-bottom: none; }
     </div>
 </div>
 
-<div id="resultsTrendConfig" data-url="{{ route('admin.results.trend-data') }}" style="display:none;"></div>
-<script type="application/json" id="resultsSeedData">{!! json_encode($results->take(10)->reverse()->values()) !!}</script>
+<div id="resultsTrendConfig"
+     data-url="{{ route('admin.results.trend-data') }}"
+     data-apex-src="{{ asset('vendor/apexcharts-4.7.0.min.js') }}"
+     style="display:none;"></div>
+<script type="application/json" id="resultsSeedData">{!! json_encode($trend, JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
 
-<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script>
+// Turbo re-runs this script on every visit and never fires DOMContentLoaded, so: no top-level
+// const/let, global listeners bound once, and the page boots at the end of this script.
 (function () {
-function initAdminResultsPage() {
-    const chartHost = document.querySelector('#resultsChart');
-    if (!chartHost) return;
-    if (chartHost.dataset.inited === '1') return;
-    chartHost.dataset.inited = '1';
+    function loadApexCharts(src) {
+        if (window.ApexCharts) return Promise.resolve(window.ApexCharts);
+        if (!window.__nrApexLoading) {
+            window.__nrApexLoading = new Promise(function (resolve, reject) {
+                var tag = document.createElement('script');
+                tag.src = src;
+                tag.async = true;
+                tag.onload = function () { resolve(window.ApexCharts); };
+                tag.onerror = function () { window.__nrApexLoading = null; reject(new Error('ApexCharts failed to load')); };
+                document.head.appendChild(tag);
+            });
+        }
+        return window.__nrApexLoading;
+    }
 
-    // Search functionality
-    const searchInput = document.getElementById('tableSearch');
-    const table = document.getElementById('resultsTable');
-    const rows = table.getElementsByTagName('tr');
+    function pad3(n) { return String(n == null ? 0 : n).padStart(3, '0'); }
 
-    searchInput.addEventListener('keyup', function() {
-        const filter = searchInput.value.toLowerCase();
-        for (let i = 1; i < rows.length; i++) {
-            const nameCell = rows[i].getElementsByTagName('td')[1];
-            if (nameCell) {
-                const textValue = nameCell.textContent || nameCell.innerText;
-                rows[i].style.display = textValue.toLowerCase().indexOf(filter) > -1 ? "" : "none";
+    function escapeHtml(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function seriesFrom(points) {
+        return [
+            { name: 'Pengetahuan', type: 'area', data: points.map(function (p) { return p.knowledge; }) },
+            { name: 'Sikap', type: 'line', data: points.map(function (p) { return p.attitude; }) },
+        ];
+    }
+
+    function initAdminResultsPage() {
+        var chartHost = document.getElementById('resultsChart');
+        var config = document.getElementById('resultsTrendConfig');
+        if (!chartHost || !config || chartHost.dataset.inited === '1') return;
+        chartHost.dataset.inited = '1';
+
+        var page = { chart: null, pollId: null, points: [], alive: true };
+        var trendUrl = config.dataset.url || '';
+        var schoolFilterEl = document.getElementById('sp-school-filter');
+        var emptyEl = document.getElementById('sp-chart-empty');
+        var lastUpdatedEl = document.getElementById('sp-last-updated');
+
+        // ── Table search ──
+        var searchInput = document.getElementById('tableSearch');
+        var table = document.getElementById('resultsTable');
+        if (searchInput && table) {
+            searchInput.addEventListener('input', function () {
+                var filter = searchInput.value.toLowerCase();
+                var rows = table.tBodies[0] ? table.tBodies[0].rows : [];
+                for (var i = 0; i < rows.length; i++) {
+                    var cell = rows[i].cells[1];
+                    if (!cell || rows[i].cells.length < 3) continue;
+                    rows[i].style.display = cell.textContent.toLowerCase().indexOf(filter) > -1 ? '' : 'none';
+                }
+            });
+        }
+
+        function applyData(data) {
+            page.points = Array.isArray(data && data.points) ? data.points : [];
+            var stats = (data && data.stats) || {};
+            var set = function (id, text) { var el = document.getElementById(id); if (el) el.textContent = text; };
+            set('sp-stat-avg', pad3(stats.avg));
+            set('sp-stat-total', pad3(stats.total));
+            set('sp-stat-passrate', String(stats.pass_rate || 0) + '%');
+            set('sp-stat-max', pad3(stats.max));
+            if (emptyEl) emptyEl.style.display = page.points.length ? 'none' : 'flex';
+            if (page.chart) {
+                page.chart.updateOptions({
+                    series: seriesFrom(page.points),
+                    xaxis: { categories: page.points.map(function (p) { return p.label; }) },
+                }, false, true);
             }
         }
-    });
 
-    // Chart Data
-    const seedEl = document.getElementById('resultsSeedData');
-    let resultsData = [];
-    try {
-        resultsData = JSON.parse(seedEl?.textContent || '[]');
-    } catch (e) {
-        resultsData = [];
-    }
-    let trendTypes = (Array.isArray(resultsData) ? resultsData : []).map(r => (r?.type === 'pre' ? 'pre' : 'post'));
-    
-    const options = {
-        series: [{
-            name: 'Skor Pengetahuan',
-            data: (Array.isArray(resultsData) ? resultsData : []).map(r => r.score)
-        }],
-        chart: {
-            height: 350,
-            type: 'area',
-            toolbar: { show: false },
-            fontFamily: 'DM Sans, sans-serif',
-            animations: {
-                enabled: true,
-                easing: 'easeinout',
-                speed: 650,
-                animateGradually: { enabled: true, delay: 120 },
-                dynamicAnimation: { enabled: true, speed: 520 }
-            }
-        },
-        colors: ['#0F7E6E'],
-        dataLabels: { enabled: false },
-        stroke: { curve: 'smooth', width: 3.5 },
-        markers: {
-            size: 4,
-            strokeWidth: 2,
-            strokeColors: '#FFFFFF',
-            hover: { size: 6 }
-        },
-        fill: {
-            type: 'gradient',
-            gradient: {
-                shadeIntensity: 1,
-                opacityFrom: 0.45,
-                opacityTo: 0.05,
-                stops: [20, 100]
-            }
-        },
-        noData: {
-            text: 'Belum ada data untuk ditampilkan',
-            align: 'center',
-            verticalAlign: 'middle',
-            style: { color: '#6B7280', fontSize: '12px', fontWeight: 700 }
-        },
-        xaxis: {
-            categories: (Array.isArray(resultsData) ? resultsData : []).map(r => (r?.user?.name || 'Siswa').split(' ')[0]),
-            labels: {
-                style: {
-                    fontSize: '10px',
-                    fontWeight: 600,
-                    colors: '#6B7280'
-                }
-            }
-        },
-        yaxis: {
-            min: 0,
-            max: 100,
-            labels: {
-                style: {
-                    fontSize: '10px',
-                    fontWeight: 600,
-                    colors: '#6B7280'
-                }
-            }
-        },
-        tooltip: {
-            theme: 'dark',
-            custom: function ({ series, seriesIndex, dataPointIndex, w }) {
-                const score = series?.[seriesIndex]?.[dataPointIndex] ?? 0;
-                const name = w?.globals?.categoryLabels?.[dataPointIndex] ?? 'Siswa';
-                const t = trendTypes?.[dataPointIndex] || 'post';
-                const label = t === 'pre' ? 'Pre Test' : 'Post Test';
-                const pillBg = t === 'pre' ? 'rgba(217,119,6,0.18)' : 'rgba(15,126,110,0.18)';
-                const pillText = t === 'pre' ? '#FDBA74' : '#5EEAD4';
-
-                return `
-                    <div style="padding:10px 12px;min-width:180px;">
-                        <div style="font-weight:900;font-size:13px;color:#fff;letter-spacing:-0.01em;">${name}</div>
-                        <div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                            <div style="font-weight:900;font-size:12px;color:#E5E7EB;">
-                                Pengetahuan: <span style="color:#fff;">${score} Poin</span>
-                            </div>
-                            <div style="padding:4px 8px;border-radius:999px;background:${pillBg};color:${pillText};font-weight:900;font-size:10px;letter-spacing:0.14em;text-transform:uppercase;">
-                                ${label}
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }
-        },
-        grid: {
-            borderColor: '#F1F1F1',
-            padding: { left: 10, right: 10 }
-        },
-        responsive: [
-            {
-                breakpoint: 640,
-                options: {
-                    chart: { height: 260 },
-                    stroke: { width: 3 },
-                    markers: { size: 3 },
-                    xaxis: {
-                        labels: { rotate: -45 },
+        function buildChart(ApexCharts) {
+            if (!page.alive) return;
+            page.chart = new ApexCharts(chartHost, {
+                series: seriesFrom(page.points),
+                chart: {
+                    height: 340,
+                    type: 'line',
+                    toolbar: { show: false },
+                    zoom: { enabled: false },
+                    fontFamily: 'DM Sans, sans-serif',
+                    animations: { enabled: true, speed: 450, dynamicAnimation: { enabled: true, speed: 350 } },
+                },
+                colors: ['#0F7E6E', '#D97706'],
+                dataLabels: { enabled: false },
+                stroke: { curve: 'smooth', width: [3, 2.5], dashArray: [0, 5] },
+                markers: { size: 4, strokeWidth: 2, strokeColors: '#FFFFFF', hover: { size: 6 } },
+                fill: {
+                    type: ['gradient', 'solid'],
+                    gradient: { type: 'vertical', shade: 'light', shadeIntensity: 0, opacityFrom: 0.32, opacityTo: 0.02, stops: [0, 100] },
+                },
+                legend: { show: true, position: 'top', horizontalAlign: 'right', fontWeight: 700, fontSize: '12px' },
+                xaxis: {
+                    categories: page.points.map(function (p) { return p.label; }),
+                    labels: { rotate: -35, hideOverlappingLabels: true, style: { fontSize: '10px', fontWeight: 600, colors: '#6B7280' } },
+                    axisBorder: { show: false },
+                    axisTicks: { show: false },
+                    tooltip: { enabled: false },
+                },
+                yaxis: {
+                    min: 0, max: 100, tickAmount: 5,
+                    labels: { style: { fontSize: '10px', fontWeight: 600, colors: '#6B7280' } },
+                },
+                annotations: {
+                    yaxis: [{
+                        y: 70, borderColor: '#C0111E', strokeDashArray: 4, opacity: 0.6,
+                        label: { text: 'Batas lulus 70', position: 'left', textAnchor: 'start', borderWidth: 0,
+                                 style: { background: 'transparent', color: '#C0111E', fontSize: '10px', fontWeight: 700 } },
+                    }],
+                },
+                grid: { borderColor: '#EEF0F2', strokeDashArray: 3, padding: { left: 8, right: 12 } },
+                tooltip: {
+                    shared: true,
+                    intersect: false,
+                    custom: function (ctx) {
+                        var p = page.points[ctx.dataPointIndex];
+                        if (!p) return '';
+                        var isPre = p.type === 'pre';
+                        var row = function (label, value, color) {
+                            return '<div style="display:flex;justify-content:space-between;gap:16px;margin-top:6px;font-size:12px;">'
+                                + '<span style="color:#CBD5E1;font-weight:700;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + color + ';margin-right:6px;"></span>' + label + '</span>'
+                                + '<span style="color:#fff;font-weight:900;">' + (value == null ? '—' : value) + '</span></div>';
+                        };
+                        return '<div style="padding:10px 12px;min-width:210px;background:#0F172A;border-radius:10px;">'
+                            + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">'
+                            + '<div style="font-weight:900;font-size:13px;color:#fff;">' + escapeHtml(p.name) + '</div>'
+                            + '<span style="padding:3px 8px;border-radius:999px;font-size:9px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;'
+                            + (isPre ? 'background:rgba(217,119,6,.2);color:#FDBA74;' : 'background:rgba(15,126,110,.25);color:#5EEAD4;') + '">'
+                            + (isPre ? 'Pre Test' : 'Post Test') + '</span></div>'
+                            + '<div style="color:#94A3B8;font-size:11px;margin-top:3px;">' + escapeHtml(p.course) + ' · ' + escapeHtml(p.date) + '</div>'
+                            + row('Pengetahuan', p.knowledge, '#14B8A6')
+                            + row('Sikap', p.attitude, '#F59E0B')
+                            + '</div>';
                     },
                 },
-            },
-        ],
-    };
+                responsive: [{ breakpoint: 640, options: { chart: { height: 270 }, legend: { position: 'bottom', horizontalAlign: 'center' } } }],
+            });
+            page.chart.render();
+        }
 
-    const chart = new ApexCharts(document.querySelector("#resultsChart"), options);
-    const renderPromise = chart.render();
+        function refreshTrend() {
+            if (!trendUrl || !page.alive || document.visibilityState === 'hidden') return;
+            var schoolId = (schoolFilterEl && schoolFilterEl.value) || 'all';
+            fetch(trendUrl + '?school_id=' + encodeURIComponent(schoolId), {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+            })
+                .then(function (res) { return res.ok ? res.json() : null; })
+                .then(function (data) {
+                    if (!data || !page.alive) return;
+                    applyData(data);
+                    if (lastUpdatedEl) {
+                        lastUpdatedEl.textContent = 'Update: ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    }
+                })
+                .catch(function () {});
+        }
 
-    const trendUrl = document.getElementById('resultsTrendConfig')?.dataset?.url || '';
-    const schoolFilterEl = document.getElementById('sp-school-filter');
-    const statAvgEl = document.getElementById('sp-stat-avg');
-    const statTotalEl = document.getElementById('sp-stat-total');
-    const statPassEl = document.getElementById('sp-stat-passrate');
-    const statMaxEl = document.getElementById('sp-stat-max');
-    const lastUpdatedEl = document.getElementById('sp-last-updated');
-    let pollId = null;
+        // Seed from the server-rendered payload so the chart draws without waiting for a request.
+        try { applyData(JSON.parse((document.getElementById('resultsSeedData') || {}).textContent || '{}')); } catch (e) {}
 
-    function pad3(n) {
-        return String(n ?? 0).padStart(3, '0');
-    }
-
-    async function refreshTrend() {
-        if (!trendUrl) return;
-        try {
-            const schoolId = schoolFilterEl?.value || 'all';
-            const url = trendUrl + '?school_id=' + encodeURIComponent(schoolId);
-            const res = await fetch(url, { headers: { Accept: 'application/json' } });
-            if (!res.ok) return;
-            const data = await res.json();
-
-            const labels = Array.isArray(data?.labels) ? data.labels : [];
-            const scores = Array.isArray(data?.scores) ? data.scores : [];
-            trendTypes = Array.isArray(data?.types) ? data.types.map((t) => (t === 'pre' ? 'pre' : 'post')) : trendTypes;
-
-            const numericScores = scores.filter((n) => typeof n === 'number' && !Number.isNaN(n));
-            const minScore = numericScores.length ? Math.min(...numericScores) : 0;
-            const yMin = Math.max(0, Math.floor(minScore / 10) * 10);
-
-            chart.updateSeries([{ name: 'Skor Pengetahuan', data: scores }], true);
-            chart.updateOptions({ xaxis: { categories: labels }, yaxis: { min: yMin, max: 100 } }, false, true);
-
-            const stats = data?.stats || {};
-            if (statAvgEl) statAvgEl.textContent = pad3(stats.avg);
-            if (statTotalEl) statTotalEl.textContent = pad3(stats.total);
-            if (statPassEl) statPassEl.textContent = String(stats.pass_rate ?? 0) + '%';
-            if (statMaxEl) statMaxEl.textContent = pad3(stats.max);
-
-            if (lastUpdatedEl) {
-                const now = new Date();
-                lastUpdatedEl.textContent = 'Update: ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        loadApexCharts(config.dataset.apexSrc).then(buildChart).catch(function () {
+            if (emptyEl) {
+                emptyEl.textContent = 'Grafik gagal dimuat. Muat ulang halaman.';
+                emptyEl.style.display = 'flex';
             }
-        } catch (e) {
-        }
-    }
-
-    Promise.resolve(renderPromise).then(() => refreshTrend());
-    pollId = window.setInterval(refreshTrend, 5000);
-
-    const preTrigger = document.getElementById('sp-export-pre-trigger');
-    const preMenu = document.getElementById('sp-export-pre-menu');
-    const preExcel = document.getElementById('sp-export-pre-excel');
-    const prePdf = document.getElementById('sp-export-pre-pdf');
-
-    const postTrigger = document.getElementById('sp-export-post-trigger');
-    const postMenu = document.getElementById('sp-export-post-menu');
-    const postExcel = document.getElementById('sp-export-post-excel');
-    const postPdf = document.getElementById('sp-export-post-pdf');
-
-    function setExportLinks() {
-        const schoolId = schoolFilterEl?.value || 'all';
-        const qsExcel = '?school_id=' + encodeURIComponent(schoolId) + '&format=excel';
-        const qsPdf = '?school_id=' + encodeURIComponent(schoolId) + '&format=pdf';
-
-        if (preExcel) {
-            const base = preExcel.getAttribute('href')?.split('?')[0] || '';
-            preExcel.setAttribute('href', base + qsExcel);
-        }
-        if (prePdf) {
-            const base = prePdf.getAttribute('href')?.split('?')[0] || '';
-            prePdf.setAttribute('href', base + qsPdf);
-        }
-        if (postExcel) {
-            const base = postExcel.getAttribute('href')?.split('?')[0] || '';
-            postExcel.setAttribute('href', base + qsExcel);
-        }
-        if (postPdf) {
-            const base = postPdf.getAttribute('href')?.split('?')[0] || '';
-            postPdf.setAttribute('href', base + qsPdf);
-        }
-    }
-
-    function closeMenus() {
-        if (preMenu) preMenu.classList.remove('open');
-        if (postMenu) postMenu.classList.remove('open');
-    }
-
-    function toggleMenu(menu) {
-        if (!menu) return;
-        const shouldOpen = !menu.classList.contains('open');
-        closeMenus();
-        if (shouldOpen) menu.classList.add('open');
-    }
-
-    if (schoolFilterEl) {
-        schoolFilterEl.addEventListener('change', () => {
-            setExportLinks();
-            refreshTrend();
         });
-        setExportLinks();
+        page.pollId = window.setInterval(refreshTrend, 30000);
+
+        // ── Export menus follow the school filter ──
+        var exportLinks = ['sp-export-pre-excel', 'sp-export-pre-pdf', 'sp-export-post-excel', 'sp-export-post-pdf'];
+        function setExportLinks() {
+            var schoolId = (schoolFilterEl && schoolFilterEl.value) || 'all';
+            exportLinks.forEach(function (id) {
+                var a = document.getElementById(id);
+                if (!a) return;
+                var format = id.indexOf('pdf') > -1 ? 'pdf' : 'excel';
+                a.setAttribute('href', (a.getAttribute('href') || '').split('?')[0] + '?school_id=' + encodeURIComponent(schoolId) + '&format=' + format);
+            });
+        }
+        if (schoolFilterEl) {
+            schoolFilterEl.addEventListener('change', function () { setExportLinks(); refreshTrend(); });
+            setExportLinks();
+        }
+
+        var menus = [['sp-export-pre-trigger', 'sp-export-pre-menu'], ['sp-export-post-trigger', 'sp-export-post-menu']];
+        function closeMenus() {
+            menus.forEach(function (m) { var el = document.getElementById(m[1]); if (el) el.classList.remove('open'); });
+        }
+        menus.forEach(function (m) {
+            var trigger = document.getElementById(m[0]);
+            var menu = document.getElementById(m[1]);
+            if (!trigger || !menu) return;
+            trigger.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var open = !menu.classList.contains('open');
+                closeMenus();
+                if (open) menu.classList.add('open');
+            });
+        });
+
+        window.__nrResultsPage = {
+            refresh: refreshTrend,
+            closeMenus: closeMenus,
+            destroy: function () {
+                page.alive = false;
+                if (page.pollId) window.clearInterval(page.pollId);
+                try { if (page.chart) page.chart.destroy(); } catch (e) {}
+                chartHost.dataset.inited = '0';
+                window.__nrResultsPage = null;
+            },
+        };
     }
 
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') refreshTrend();
-    });
-    window.addEventListener('focus', refreshTrend);
+    if (!window.__nrResultsListeners) {
+        window.__nrResultsListeners = true;
+        document.addEventListener('turbo:load', initAdminResultsPage);
+        document.addEventListener('turbo:before-cache', function () {
+            if (window.__nrResultsPage) window.__nrResultsPage.destroy();
+        });
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible' && window.__nrResultsPage) window.__nrResultsPage.refresh();
+        });
+        document.addEventListener('click', function (e) {
+            if (!window.__nrResultsPage) return;
+            if (e.target.closest && e.target.closest('.sp-export-menu')) return;
+            window.__nrResultsPage.closeMenus();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && window.__nrResultsPage) window.__nrResultsPage.closeMenus();
+        });
+    }
 
-    if (preTrigger) preTrigger.addEventListener('click', () => toggleMenu(preMenu));
-    if (postTrigger) postTrigger.addEventListener('click', () => toggleMenu(postMenu));
-
-    document.addEventListener('click', (e) => {
-        const inPre = e.target.closest('#sp-export-pre-trigger') || e.target.closest('#sp-export-pre-menu');
-        const inPost = e.target.closest('#sp-export-post-trigger') || e.target.closest('#sp-export-post-menu');
-        if (inPre || inPost) return;
-        closeMenus();
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeMenus();
-    });
-    document.addEventListener('turbo:before-cache', () => {
-        if (pollId) window.clearInterval(pollId);
-        try { chart.destroy(); } catch (e) {}
-        chartHost.dataset.inited = '0';
-    });
-}
-
-document.addEventListener('DOMContentLoaded', initAdminResultsPage);
-document.addEventListener('turbo:load', initAdminResultsPage);
-document.addEventListener('livewire:navigated', initAdminResultsPage);
+    initAdminResultsPage();
 })();
 </script>
 
