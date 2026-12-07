@@ -18,6 +18,22 @@ class Result extends Model
         'type',
     ];
 
+    /** Nilai pengetahuan (pilihan ganda), 0-100. Old rows without mc_score were all multiple choice. */
+    public function knowledgeScore(): ?int
+    {
+        if ($this->mc_score !== null) {
+            return (int) $this->mc_score;
+        }
+
+        return $this->likert_score === null ? (int) $this->score : null;
+    }
+
+    /** Nilai sikap (skala Likert), 0-100, or null when the test had no attitude items. */
+    public function attitudeScore(): ?int
+    {
+        return $this->likert_score === null ? null : (int) $this->likert_score;
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

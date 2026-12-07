@@ -965,7 +965,7 @@
 
                 $postResults = \App\Models\Result::where('user_id', $user_id)
                     ->where('type', 'post')
-                    ->get(['id', 'course_id', 'score'])
+                    ->get(['id', 'course_id', 'score', 'mc_score', 'likert_score'])
                     ->keyBy('course_id');
 
                 foreach ($courses as $c) {
@@ -1004,7 +1004,7 @@
                             \App\Models\Notification::create([
                                 'user_id' => $user_id,
                                 'title' => 'Post Test Selesai: '.$c->title,
-                                'message' => 'Selamat! Kamu telah menyelesaikan Post Test untuk '.$c->title.' dengan nilai '.$testDone->score.'. Klik di sini untuk melihat detail hasil belajarmu.',
+                                'message' => 'Selamat! Kamu telah menyelesaikan Post Test untuk '.$c->title.' dengan nilai '.\App\Services\TestScoringService::summary($testDone->mc_score, $testDone->likert_score, (int) $testDone->score).'. Klik di sini untuk melihat detail hasil belajarmu.',
                                 'type' => 'result',
                                 'action_url' => $resultUrl,
                                 'is_read' => false,
@@ -1175,7 +1175,14 @@
                                     </div>
                                     <div class="nrn-notif-sub">{{ $notif->course->title }}</div>
                                     <span class="nrn-score-chip">
-                                        SKOR: <span class="{{ $notif->score >= 70 ? 'nrn-score-pass' : 'nrn-score-fail' }}">{{ $notif->score }}</span>
+                                        @php($notifKnow = $notif->knowledgeScore())
+                                        @php($notifAtt = $notif->attitudeScore())
+                                        @if($notifKnow !== null)
+                                            PENGETAHUAN: <span class="{{ $notifKnow >= 70 ? 'nrn-score-pass' : 'nrn-score-fail' }}">{{ $notifKnow }}</span>
+                                        @endif
+                                        @if($notifAtt !== null)
+                                            {{ $notifKnow !== null ? '·' : '' }} SIKAP: <span>{{ $notifAtt }}</span>
+                                        @endif
                                     </span>
                                 </div>
                             </div>

@@ -4,7 +4,9 @@
 @php
     $answers = $answers ?? collect();
     $hasDetail = $hasDetail ?? false;
-    $score = (int) $result->score;
+    $knowledge = $result->knowledgeScore();
+    $attitude = $result->attitudeScore();
+    $score = $knowledge ?? $attitude ?? (int) $result->score;
     $pass = $score >= 70;
     $typeLabel = ($result->type ?? 'post') === 'pre' ? 'Pre Test' : 'Post Test';
     $typeIcon = ($result->type ?? 'post') === 'pre' ? 'fa-clipboard-list' : 'fa-trophy';
@@ -51,7 +53,7 @@
                 <div class="rsx-hero-right">
                     <div class="rsx-ring" style="--p: {{ max(0, min(100, $score)) }}; --accent: {{ $accent }}; --accentSoft: {{ $accentSoft }};">
                         <div class="rsx-ring-inner">
-                            <div class="rsx-ring-label">Skor</div>
+                            <div class="rsx-ring-label">{{ $knowledge === null && $attitude !== null ? 'Sikap' : 'Pengetahuan' }}</div>
                             <div class="rsx-ring-score">{{ $score }}</div>
                             <div class="rsx-ring-sub">/100</div>
                         </div>
@@ -68,6 +70,19 @@
                         <div class="rsx-card-title">Ringkasan</div>
                     </div>
                     <div class="rsx-mini-badge" style="--accent: {{ $accent }};">{{ $pass ? 'Memenuhi' : 'Perlu Ulang' }}</div>
+                </div>
+
+                <div class="rsx-scores">
+                    <div class="rsx-score-box">
+                        <div class="rsx-stat-label">Nilai Pengetahuan</div>
+                        <div class="rsx-score-box-val">{{ $knowledge ?? '—' }}<span>/100</span></div>
+                        <div class="rsx-score-box-sub">Soal pilihan ganda · dasar kelulusan (≥ 70)</div>
+                    </div>
+                    <div class="rsx-score-box">
+                        <div class="rsx-stat-label">Nilai Sikap</div>
+                        <div class="rsx-score-box-val">{{ $attitude ?? '—' }}<span>/100</span></div>
+                        <div class="rsx-score-box-sub">Kuesioner skala Likert · dinilai terpisah</div>
+                    </div>
                 </div>
 
                 <div class="rsx-stats">
@@ -284,6 +299,11 @@
     .rsx-ring::after{content:'';position:absolute;inset:12px;border-radius:999px;background:rgba(255,255,255,0.10);border:1px solid rgba(255,255,255,0.18);backdrop-filter:blur(10px)}
     .rsx-ring-inner{position:relative;z-index:2;text-align:center;color:#fff}
     .rsx-ring-label{font-size:10px;font-weight:900;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,0.7)}
+    .rsx-scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+    .rsx-score-box{border:1px solid rgba(15,23,42,.08);border-radius:14px;padding:12px 14px;background:rgba(248,250,252,.9)}
+    .rsx-score-box-val{font-size:28px;font-weight:950;letter-spacing:-.03em;line-height:1.1;margin-top:4px;color:#0f172a}
+    .rsx-score-box-val span{font-size:12px;font-weight:700;color:#94a3b8;margin-left:2px}
+    .rsx-score-box-sub{font-size:11px;color:#64748b;margin-top:4px;line-height:1.35}
     .rsx-ring-score{font-size:38px;font-weight:950;letter-spacing:-.04em;line-height:1;margin-top:4px}
     .rsx-ring-sub{font-size:12px;font-weight:800;color:rgba(255,255,255,0.7);margin-top:1px}
 

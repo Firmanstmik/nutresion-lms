@@ -73,9 +73,10 @@ class TestScoringService
         $mcScore = $mcTotal > 0 ? (int) round(($mcCorrect / $mcTotal) * 100) : null;
         $likertScore = $likertTotal > 0 ? (int) round(($likertSum / (5 * $likertTotal)) * 100) : null;
 
-        $earned = ($mcCorrect * 5) + $likertSum;
-        $possible = (5 * $mcTotal) + (5 * $likertTotal);
-        $score = $possible > 0 ? (int) round(($earned / $possible) * 100) : 0;
+        // Knowledge (multiple choice) and attitude (Likert) are separate measures and are
+        // never averaged together. The headline score, which decides pass/fail, is the
+        // knowledge score; a test with only Likert items falls back to its attitude score.
+        $score = $mcScore ?? $likertScore ?? 0;
 
         return [
             'answer_rows' => $answerRows,
@@ -87,5 +88,19 @@ class TestScoringService
             'likert_sum' => $likertSum,
             'likert_total' => $likertTotal,
         ];
+    }
+
+    /** e.g. "pengetahuan 80, sikap 76" for messages shown to the student. */
+    public static function summary(?int $mcScore, ?int $likertScore, int $fallback): string
+    {
+        $parts = [];
+        if ($mcScore !== null) {
+            $parts[] = 'pengetahuan '.$mcScore;
+        }
+        if ($likertScore !== null) {
+            $parts[] = 'sikap '.$likertScore;
+        }
+
+        return $parts === [] ? (string) $fallback : implode(', ', $parts);
     }
 }

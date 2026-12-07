@@ -90,13 +90,13 @@ class PreTestController extends Controller
         Notification::create([
             'user_id' => $user_id,
             'title' => 'Pre Test Selesai: '.$course->title,
-            'message' => 'Kamu telah menyelesaikan Pre Test untuk '.$course->title.' dengan nilai '.$graded['score'].'. Sekarang kamu bisa mulai belajar!',
+            'message' => 'Kamu telah menyelesaikan Pre Test untuk '.$course->title.' dengan nilai '.TestScoringService::summary($graded['mc_score'], $graded['likert_score'], $graded['score']).'. Sekarang kamu bisa mulai belajar!',
             'type' => 'course',
             'action_url' => route('courses.detail', $course_id),
             'is_read' => false,
         ]);
 
         return redirect()->route('courses.detail', $course_id)
-            ->with('success', 'Pre Test selesai! Nilai kamu: '.$graded['score'].'. Selamat belajar!');
+            ->with('success', 'Pre Test selesai! Nilai kamu: '.TestScoringService::summary($graded['mc_score'], $graded['likert_score'], $graded['score']).'. Selamat belajar!');
     }
 }

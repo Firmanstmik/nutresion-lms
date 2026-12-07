@@ -93,7 +93,7 @@ class TestController extends Controller
         Notification::create([
             'user_id' => $user_id,
             'title' => 'Post Test Selesai: '.$course->title,
-            'message' => 'Selamat! Kamu telah menyelesaikan Post Test untuk '.$course->title.' dengan nilai '.$graded['score'].'. Klik di sini untuk melihat detail hasil belajarmu.',
+            'message' => 'Selamat! Kamu telah menyelesaikan Post Test untuk '.$course->title.' dengan nilai '.TestScoringService::summary($graded['mc_score'], $graded['likert_score'], $graded['score']).'. Klik di sini untuk melihat detail hasil belajarmu.',
             'type' => 'result',
             'action_url' => route('results.show', $result->id),
             'is_read' => false,

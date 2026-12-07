@@ -75,12 +75,12 @@
                             </span>
                             @if($pre)
                                 <span class="inline-flex items-center gap-2 px-2 py-1 rounded-sm bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
-                                    Pre Test: {{ $pre->score }}
+                                    Pre Test: P {{ $pre->knowledgeScore() ?? '—' }} · S {{ $pre->attitudeScore() ?? '—' }}
                                 </span>
                             @endif
                             @if($post)
                                 <span class="inline-flex items-center gap-2 px-2 py-1 rounded-sm bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
-                                    Post Test: {{ $post->score }}
+                                    Post Test: P {{ $post->knowledgeScore() ?? '—' }} · S {{ $post->attitudeScore() ?? '—' }}
                                 </span>
                             @endif
                         </div>

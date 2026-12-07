@@ -26,8 +26,16 @@
             </div>
 
             <div class="bg-slate-50 rounded-3xl p-6 mb-10 border border-slate-100">
-                <p class="text-slate-400 text-[10px] font-black uppercase tracking-[0.2em] mb-1">Skor Kamu</p>
-                <div class="text-5xl font-black text-primary">{{ (int)$existing_result->score }}</div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <p class="text-slate-400 text-[10px] font-black uppercase tracking-[0.2em] mb-1">Pengetahuan</p>
+                        <div class="text-5xl font-black text-primary">{{ $existing_result->knowledgeScore() ?? '—' }}</div>
+                    </div>
+                    <div>
+                        <p class="text-slate-400 text-[10px] font-black uppercase tracking-[0.2em] mb-1">Sikap</p>
+                        <div class="text-5xl font-black text-primary">{{ $existing_result->attitudeScore() ?? '—' }}</div>
+                    </div>
+                </div>
             </div>
 
             <div class="flex flex-col gap-3">

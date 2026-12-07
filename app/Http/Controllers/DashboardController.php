@@ -151,7 +151,7 @@ class DashboardController extends Controller
                     'ts' => $test->created_at,
                     'type' => 'Post-test',
                     'title' => $test->course?->title,
-                    'meta' => 'Skor: '.$test->score,
+                    'meta' => 'Pengetahuan: '.($test->knowledgeScore() ?? '—').($test->attitudeScore() !== null ? ' · Sikap: '.$test->attitudeScore() : ''),
                     'url' => route('results.show', $test->id),
                 ];
             }

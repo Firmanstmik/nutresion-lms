@@ -725,7 +725,7 @@ class AdminController extends Controller
                 $out = fopen('php://output', 'w');
                 fprintf($out, "\xEF\xBB\xBF");
 
-                fputcsv($out, ['No', 'Nama Siswa', 'NISN/Username', 'Sekolah', 'Kursus', 'Skor', 'Tanggal', 'Waktu']);
+                fputcsv($out, ['No', 'Nama Siswa', 'NISN/Username', 'Sekolah', 'Kursus', 'Nilai Pengetahuan', 'Nilai Sikap', 'Tanggal', 'Waktu']);
 
                 $i = 1;
                 foreach ($results as $r) {
@@ -735,7 +735,8 @@ class AdminController extends Controller
                         $r->user?->username,
                         $r->user?->school?->name ?? 'Institusi Umum',
                         $r->course?->title,
-                        (int) $r->score,
+                        $r->knowledgeScore() ?? '',
+                        $r->attitudeScore() ?? '',
                         $r->created_at?->format('d/m/Y'),
                         $r->created_at?->format('H:i:s'),
                     ]);
@@ -768,7 +769,8 @@ class AdminController extends Controller
                     'username' => (string) ($r->user?->username ?? ''),
                     'school' => (string) ($r->user?->school?->name ?? 'Institusi Umum'),
                     'course' => (string) ($r->course?->title ?? ''),
-                    'score' => (int) ($r->score ?? 0),
+                    'knowledge' => $r->knowledgeScore() ?? '—',
+                    'attitude' => $r->attitudeScore() ?? '—',
                     'date' => (string) ($r->created_at?->format('d/m/Y') ?? ''),
                     'time' => (string) ($r->created_at?->format('H:i:s') ?? ''),
                 ];
@@ -789,7 +791,7 @@ class AdminController extends Controller
                 $html .= '<div class="muted">Catatan: PDF dibatasi '.$limit.' baris (dari total '.$totalCount.' data). Gunakan Excel untuk data lengkap.</div>';
             }
             $html .= '<table><thead><tr>
-                <th>No</th><th>Nama Siswa</th><th>NISN/Username</th><th>Sekolah</th><th>Kursus</th><th>Skor</th><th>Tanggal</th><th>Waktu</th>
+                <th>No</th><th>Nama Siswa</th><th>NISN/Username</th><th>Sekolah</th><th>Kursus</th><th>Nilai Pengetahuan</th><th>Nilai Sikap</th><th>Tanggal</th><th>Waktu</th>
             </tr></thead><tbody>';
             foreach ($rows as $row) {
                 $html .= '<tr>'
@@ -798,7 +800,8 @@ class AdminController extends Controller
                     .'<td>'.e($row['username']).'</td>'
                     .'<td>'.e($row['school']).'</td>'
                     .'<td>'.e($row['course']).'</td>'
-                    .'<td>'.$row['score'].'</td>'
+                    .'<td>'.$row['knowledge'].'</td>'
+                    .'<td>'.$row['attitude'].'</td>'
                     .'<td>'.e($row['date']).'</td>'
                     .'<td>'.e($row['time']).'</td>'
                     .'</tr>';
@@ -833,7 +836,8 @@ class AdminController extends Controller
                 'username' => (string) ($r->user?->username ?? ''),
                 'school' => (string) ($r->user?->school?->name ?? 'Institusi Umum'),
                 'course' => (string) ($r->course?->title ?? ''),
-                'score' => (int) ($r->score ?? 0),
+                'knowledge' => $r->knowledgeScore() ?? '—',
+                'attitude' => $r->attitudeScore() ?? '—',
                 'date' => (string) ($r->created_at?->format('d/m/Y') ?? ''),
                 'time' => (string) ($r->created_at?->format('H:i:s') ?? ''),
             ];
@@ -851,7 +855,7 @@ class AdminController extends Controller
         $html .= '<h1>'.$title.'</h1>';
         $html .= '<div class="muted">Diunduh: '.now()->format('d/m/Y H:i:s').'</div>';
         $html .= '<table><thead><tr>
-            <th>No</th><th>Nama Siswa</th><th>NISN/Username</th><th>Sekolah</th><th>Kursus</th><th>Skor</th><th>Tanggal</th><th>Waktu</th>
+            <th>No</th><th>Nama Siswa</th><th>NISN/Username</th><th>Sekolah</th><th>Kursus</th><th>Nilai Pengetahuan</th><th>Nilai Sikap</th><th>Tanggal</th><th>Waktu</th>
         </tr></thead><tbody>';
         foreach ($rows as $row) {
             $html .= '<tr>'
@@ -860,7 +864,8 @@ class AdminController extends Controller
                 .'<td>'.e($row['username']).'</td>'
                 .'<td>'.e($row['school']).'</td>'
                 .'<td>'.e($row['course']).'</td>'
-                .'<td>'.$row['score'].'</td>'
+                .'<td>'.$row['knowledge'].'</td>'
+                    .'<td>'.$row['attitude'].'</td>'
                 .'<td>'.e($row['date']).'</td>'
                 .'<td>'.e($row['time']).'</td>'
                 .'</tr>';

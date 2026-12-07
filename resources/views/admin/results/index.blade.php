@@ -530,7 +530,7 @@ tr:last-child .sp-td { border-bottom: none; }
     {{-- ═══ STATS STRIP ═════════════════════════════ --}}
     <div class="sp-stats">
         <div class="sp-stat-item">
-            <span class="sp-stat-label">Rata-rata Skor</span>
+            <span class="sp-stat-label">Rata-rata Pengetahuan</span>
             <span class="sp-stat-value" id="sp-stat-avg">{{ str_pad((string) round($results->avg('score')), 3, '0', STR_PAD_LEFT) }}</span>
             <span class="sp-stat-unit">Poin</span>
         </div>
@@ -547,7 +547,7 @@ tr:last-child .sp-td { border-bottom: none; }
             <span class="sp-stat-unit">Lulus</span>
         </div>
         <div class="sp-stat-item">
-            <span class="sp-stat-label">Skor Tertinggi</span>
+            <span class="sp-stat-label">Pengetahuan Tertinggi</span>
             <span class="sp-stat-value" id="sp-stat-max">{{ str_pad((string) ($results->max('score') ?? 0), 3, '0', STR_PAD_LEFT) }}</span>
             <span class="sp-stat-unit">Poin</span>
         </div>
@@ -632,7 +632,8 @@ tr:last-child .sp-td { border-bottom: none; }
                         <th class="sp-th">Peserta</th>
                         <th class="sp-th">Materi Kursus</th>
                         <th class="sp-th" style="width: 140px;">Jenis Test</th>
-                        <th class="sp-th">Capaian Skor</th>
+                        <th class="sp-th">Pengetahuan</th>
+                        <th class="sp-th">Sikap</th>
                         <th class="sp-th">Waktu Selesai</th>
                         <th class="sp-th" style="text-align: right;">Aksi</th>
                     </tr>
@@ -662,9 +663,19 @@ tr:last-child .sp-td { border-bottom: none; }
                             </span>
                         </td>
                         <td class="sp-td">
-                            <div class="sp-score-badge {{ $result->score >= 70 ? 'sp-score-pass' : 'sp-score-fail' }}">
-                                {{ $result->score }}
-                            </div>
+                            @php($know = $result->knowledgeScore())
+                            @if($know !== null)
+                                <div class="sp-score-badge {{ $know >= 70 ? 'sp-score-pass' : 'sp-score-fail' }}">{{ $know }}</div>
+                            @else
+                                <span style="color: var(--s-muted);">—</span>
+                            @endif
+                        </td>
+                        <td class="sp-td">
+                            @if($result->attitudeScore() !== null)
+                                <div class="sp-score-badge" style="background: rgba(100,116,139,0.08); color: var(--s-ink); border: 1px solid rgba(100,116,139,0.18);">{{ $result->attitudeScore() }}</div>
+                            @else
+                                <span style="color: var(--s-muted);">—</span>
+                            @endif
                         </td>
                         <td class="sp-td" style="font-size: 0.72rem; font-weight: 500; color: var(--s-muted);">
                             {{ $result->created_at->format('d/m/Y') }}
@@ -678,7 +689,7 @@ tr:last-child .sp-td { border-bottom: none; }
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" style="padding: 4rem; text-align: center;">
+                        <td colspan="8" style="padding: 4rem; text-align: center;">
                             <div style="font-size: 0.72rem; font-weight: 600; color: var(--s-muted); text-transform: uppercase; letter-spacing: 0.1em;">
                                 Belum ada data hasil test yang tersedia.
                             </div>
@@ -731,7 +742,7 @@ function initAdminResultsPage() {
     
     const options = {
         series: [{
-            name: 'Skor Siswa',
+            name: 'Skor Pengetahuan',
             data: (Array.isArray(resultsData) ? resultsData : []).map(r => r.score)
         }],
         chart: {
@@ -807,7 +818,7 @@ function initAdminResultsPage() {
                         <div style="font-weight:900;font-size:13px;color:#fff;letter-spacing:-0.01em;">${name}</div>
                         <div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
                             <div style="font-weight:900;font-size:12px;color:#E5E7EB;">
-                                Skor: <span style="color:#fff;">${score} Poin</span>
+                                Pengetahuan: <span style="color:#fff;">${score} Poin</span>
                             </div>
                             <div style="padding:4px 8px;border-radius:999px;background:${pillBg};color:${pillText};font-weight:900;font-size:10px;letter-spacing:0.14em;text-transform:uppercase;">
                                 ${label}
@@ -869,7 +880,7 @@ function initAdminResultsPage() {
             const minScore = numericScores.length ? Math.min(...numericScores) : 0;
             const yMin = Math.max(0, Math.floor(minScore / 10) * 10);
 
-            chart.updateSeries([{ name: 'Skor Siswa', data: scores }], true);
+            chart.updateSeries([{ name: 'Skor Pengetahuan', data: scores }], true);
             chart.updateOptions({ xaxis: { categories: labels }, yaxis: { min: yMin, max: 100 } }, false, true);
 
             const stats = data?.stats || {};

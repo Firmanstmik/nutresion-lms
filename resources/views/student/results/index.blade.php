@@ -234,6 +234,7 @@
                 @php
                     $pass    = $result->score >= 70;
                     $s       = (int) $result->score;
+                    $att     = $result->attitudeScore();
                     $thumb = $result->course->thumbnail
                         ? asset('storage/' . $result->course->thumbnail)
                         : 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?q=80&w=600&auto=format&fit=crop';
@@ -261,6 +262,7 @@
                             <span class="rs-score-num" style="color:#D97706;">{{ $s }}</span>
                             <span class="rs-score-pts">pts</span>
                         </div>
+                        <div class="rs-score-split">Pengetahuan{{ $att !== null ? ' · Sikap '.$att : '' }}</div>
                         <div class="rs-badge" style="background:rgba(217,119,6,0.1);color:#D97706;border-color:rgba(217,119,6,0.2);">
                             <i class="fas fa-clipboard-check"></i> Pre Test
                         </div>
@@ -289,6 +291,7 @@
                 @php
                     $pass    = $result->score >= 70;
                     $s       = (int) $result->score;
+                    $att     = $result->attitudeScore();
                     $thumb = $result->course->thumbnail
                         ? asset('storage/' . $result->course->thumbnail)
                         : 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?q=80&w=600&auto=format&fit=crop';
@@ -329,6 +332,7 @@
                             <span class="rs-score-num {{ $pass ? 'rs-score-pass' : 'rs-score-fail' }}">{{ $s }}</span>
                             <span class="rs-score-pts">pts</span>
                         </div>
+                        <div class="rs-score-split">Pengetahuan{{ $att !== null ? ' · Sikap '.$att : '' }}</div>
                         <div class="rs-badge {{ $pass ? 'rs-badge-pass' : 'rs-badge-fail' }}">
                             @if($pass)
                                 <i class="fas fa-check"></i> Lulus
@@ -1018,6 +1022,12 @@
     font-size: 1.5rem;
     font-weight: 900;
     letter-spacing: -0.04em;
+}
+.rs-score-split {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #64748b;
+    white-space: nowrap;
 }
 .rs-score-pts {
     font-size: 0.6rem;
