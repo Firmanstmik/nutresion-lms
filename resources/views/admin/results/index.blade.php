@@ -579,6 +579,10 @@ tr:last-child .sp-td { border-bottom: none; }
                         <option value="{{ $school->id }}">{{ $school->name }}</option>
                     @endforeach
                 </select>
+                <a class="sp-export-btn" href="{{ route('admin.results.questions') }}">
+                    <i class="fas fa-table"></i>
+                    Skor per Soal
+                </a>
                 <div class="sp-export-dd">
                     <button type="button" class="sp-export-trigger sp-export-trigger-pre" id="sp-export-pre-trigger">
                         <i class="fas fa-download"></i>

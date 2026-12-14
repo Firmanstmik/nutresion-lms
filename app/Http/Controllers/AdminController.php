@@ -12,6 +12,8 @@ use App\Models\ResultAnswer;
 use App\Models\School;
 use App\Models\User;
 use App\Models\UserProgress;
+use App\Services\QuestionScoreMatrix;
+use App\Support\SimpleXlsx;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Http\Request;
@@ -632,6 +634,76 @@ class AdminController extends Controller
         $hasDetail = Schema::hasTable('result_answers') && $answers->count() > 0;
 
         return view('student.results.show', compact('result', 'answers', 'hasDetail'));
+    }
+
+    /** Score of every student on every question, on screen or as an Excel file with both tests. */
+    public function resultQuestions(Request $request, QuestionScoreMatrix $matrix)
+    {
+        $types = QuestionScoreMatrix::TYPES;
+        $type = $request->query('type') === 'post' ? 'post' : 'pre';
+        $schoolId = (string) $request->query('school_id', 'all');
+
+        $courses = Course::query()->orderBy('title')->get(['id', 'title']);
+        $course = $courses->firstWhere('id', (int) $request->query('course_id')) ?? $courses->first();
+        $tables = $matrix->build((int) $course?->id, $schoolId);
+
+        if ($request->query('format') === 'xlsx') {
+            return response($this->questionScoresXlsx($tables), 200, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => 'attachment; filename="skor_per_soal_'.now()->format('Ymd_His').'.xlsx"',
+            ]);
+        }
+
+        $table = $tables[$type];
+        $schools = School::query()->orderBy('name')->get();
+
+        return view('admin.results.questions', compact('types', 'type', 'schoolId', 'courses', 'course', 'schools', 'table'));
+    }
+
+    private function questionScoresXlsx(array $tables): string
+    {
+        $sheets = [];
+        $questionRows = [['Tes', 'Kode', 'Soal', 'Kunci']];
+
+        foreach ($tables as $type => $table) {
+            $label = QuestionScoreMatrix::TYPES[$type];
+            $header = ['No', 'Nama Siswa', 'Sekolah'];
+            $average = [null, 'Rata-rata skor', null];
+            $correct = [null, 'Jumlah siswa benar', null];
+            foreach ($table['mc'] as $i => $q) {
+                $header[] = 'P'.($i + 1);
+                $average[] = $table['averages'][$q->id];
+                $correct[] = $table['correct'][$q->id];
+                $questionRows[] = [$label, 'P'.($i + 1), $q->question, $q->correct_answer];
+            }
+            array_push($header, 'Total', '%', 'Kategori');
+            array_push($average, null, null, null);
+            foreach ($table['likert'] as $i => $q) {
+                $header[] = 'S'.($i + 1);
+                $average[] = $table['averages'][$q->id];
+                $questionRows[] = [$label, 'S'.($i + 1), $q->question, null];
+            }
+            array_push($header, 'Total Sikap', '% Sikap');
+
+            $rows = [$header];
+            foreach ($table['rows'] as $i => $row) {
+                $score = fn ($q) => $row['scores'][$q->id] ?? null;
+                $rows[] = [
+                    $i + 1, $row['student']->name, $row['student']->school?->name ?? 'Institusi Umum',
+                    ...$table['mc']->map($score)->all(),
+                    $row['mc_total'], $row['mc_percent'], $row['category'],
+                    ...$table['likert']->map($score)->all(),
+                    $row['likert_total'], $row['likert_percent'],
+                ];
+            }
+            array_push($rows, $average, $correct);
+
+            $sheets[$label] = ['rows' => $rows, 'freeze' => 'C2', 'widths' => [6, 28, 26]];
+        }
+
+        $sheets['Daftar Soal'] = ['rows' => $questionRows, 'widths' => [11, 7, 100, 8]];
+
+        return SimpleXlsx::make($sheets);
     }
 
     public function resultsTrendData()

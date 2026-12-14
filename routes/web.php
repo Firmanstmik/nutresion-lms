@@ -141,5 +141,6 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/results', [AdminController::class, 'results'])->name('results.index');
     Route::get('/results/trend-data', [AdminController::class, 'resultsTrendData'])->name('results.trend-data');
     Route::get('/results/export/{type}', [AdminController::class, 'resultsExport'])->name('results.export');
+    Route::get('/results/questions', [AdminController::class, 'resultQuestions'])->name('results.questions');
     Route::get('/results/{id}', [AdminController::class, 'resultShow'])->name('results.show');
 });
