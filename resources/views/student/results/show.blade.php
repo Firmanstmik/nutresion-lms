@@ -25,6 +25,11 @@
     $answeredCount = $mcAnswers->whereNotNull('selected_answer')->count();
     $unansweredCount = max(0, $mcAnswers->count() - $answeredCount);
     $wrongCount = max(0, $mcAnswers->count() - $correctCount - $unansweredCount);
+
+    // Every knowledge item weighs the same and together they make 100 (25 items = 4 points each).
+    // result_answers.points is a raw 5/0 flag, not the item's share of the score.
+    $formatPoints = fn (float $value) => rtrim(rtrim(number_format($value, 2, ',', ''), '0'), ',');
+    $maxPoints = $mcAnswers->count() > 0 ? 100 / $mcAnswers->count() : 0;
 @endphp
 
 <div class="rsx-root">
@@ -108,6 +113,9 @@
                         <div class="rsx-detailline-sub">
                             @if($hasDetail)
                                 {{ $answers->count() }} soal · {{ $mcAnswers->count() }} PG · ringkasan benar/salah hanya untuk pilihan ganda
+                                @if($mcAnswers->count() > 0)
+                                    <br>Skor per soal PG: {{ $formatPoints($maxPoints) }} · {{ $correctCount }} benar dari {{ $mcAnswers->count() }} soal
+                                @endif
                             @else
                                 Detail jawaban belum tersedia pada perangkat/database ini.
                             @endif
@@ -194,7 +202,6 @@
                             $isLikert = $q && method_exists($q, 'isLikert') ? $q->isLikert() : false;
                             $correct = $q?->correct_answer;
                             $isCorrect = (bool) $answer->is_correct;
-                            $points = $answer->points;
                         @endphp
                         <div class="rsx-q">
                             <div class="rsx-q-head">
@@ -207,6 +214,7 @@
                                             <span class="rsx-q-tag rsx-tag-neutral">Jawaban: <strong>{{ \App\Models\Question::likertLabel($selected) }}</strong></span>
                                         @else
                                             <span class="rsx-q-tag {{ $isCorrect ? 'rsx-tag-ok' : 'rsx-tag-bad' }}">{{ $isCorrect ? 'Benar' : 'Salah' }}</span>
+                                            <span class="rsx-q-tag {{ $isCorrect ? 'rsx-tag-ok' : 'rsx-tag-bad' }}">Skor: <strong>{{ $formatPoints($isCorrect ? $maxPoints : 0) }} / {{ $formatPoints($maxPoints) }}</strong></span>
                                             <span class="rsx-q-tag rsx-tag-neutral">Jawaban kamu: <strong>{{ $selected ?? '—' }}</strong></span>
                                             <span class="rsx-q-tag rsx-tag-neutral">Kunci: <strong>{{ $correct ?? '—' }}</strong></span>
                                         @endif

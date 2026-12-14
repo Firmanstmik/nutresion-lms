@@ -81,6 +81,33 @@ class SeparateTestScoresTest extends TestCase
         $this->assertSame([75, 75, 70], [(int) $result->score, (int) $result->mc_score, (int) $result->likert_score]);
     }
 
+    /** Same weighting as docs/KODING.xlsx: 25 items, 4 points each, 13 right = 52/100. */
+    public function test_result_detail_shows_points_per_knowledge_question(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $student = User::factory()->create();
+        $course = Course::create(['title' => 'Gizi Seimbang']);
+        $payload = [];
+        for ($i = 1; $i <= 25; $i++) {
+            $q = Question::create([
+                'course_id' => $course->id, 'question' => "PG {$i}", 'type' => 'post',
+                'format' => Question::FORMAT_MULTIPLE_CHOICE,
+                'option_a' => 'a', 'option_b' => 'b', 'option_c' => 'c', 'option_d' => 'd', 'correct_answer' => 'A',
+            ]);
+            $payload['question_'.$q->id] = $i <= 13 ? 'A' : 'B';
+        }
+
+        $this->actingAs($student)->post("/courses/{$course->id}/test", $payload)->assertRedirect();
+        $result = Result::firstOrFail();
+        $this->assertSame(52, $result->knowledgeScore());
+
+        foreach ([[$student, "/results/{$result->id}"], [$admin, "/admin/results/{$result->id}"]] as [$user, $url]) {
+            $html = $this->actingAs($user)->get($url)->assertOk()->getContent();
+            $this->assertSame(13, substr_count($html, 'Skor: <strong>4 / 4</strong>'));
+            $this->assertSame(12, substr_count($html, 'Skor: <strong>0 / 4</strong>'));
+        }
+    }
+
     public function test_admin_export_has_separate_columns(): void
     {
         $admin = User::factory()->admin()->create();
